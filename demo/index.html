@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Robots, One Mine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lab instrument for a class talk; exact, calm, legible from the back row.
+   IDEA: two mine survey plans on one sheet, drawn as each robot believes the mine looks.
+   PICTURE: the two live plans, true tunnels vs. the robot's drifting map, loops snapping shut.
+   COLOUR and TYPE: survey-sheet white with pale rock grey; baseline orange, ours cobalt, as in the report figures. Space Grotesk + Inter.
+   LAYOUT: control strip, two plans side by side (stacked on phones), the live error race underneath. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0c0f16);--sheet:light-dark(#fbfbf9,#121722);--ink:light-dark(#111214,#eceef2);--ink2:light-dark(#55565c,#a3a8b3);
+ --line:light-dark(#e3e2dc,#262c39);--rock:light-dark(#d6d4cc,#2b3140);--rockdim:light-dark(#eceae4,#1a1f2b);
+ --base:#eb6834;--ours:#2a78d6;--bad:#d4293b;--chip:light-dark(#f1f0ec,#1b2130)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
+.band{padding:clamp(18px,2.6vw,36px) max(3vw,14px);max-width:1500px;margin:0 auto}
+header h1{font-size:clamp(26px,3.2vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance;font-weight:700}
+header p{margin:0;color:var(--ink2);max-width:80ch}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin-top:18px;padding:12px 14px;background:var(--chip);border-radius:10px}
+.ctl label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2)}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.seg button{border:0;background:none;color:var(--ink);font:500 14px Inter,sans-serif;padding:0 11px;min-height:38px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 14px Inter,sans-serif;min-height:38px;min-width:38px;padding:0 12px;border-radius:8px;cursor:pointer}
+.btn.go{background:var(--ours);border-color:var(--ours);color:#fff;min-width:92px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ours);outline-offset:2px}
+select{font:15px Inter,sans-serif;min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 8px}
+input[type=range]{width:150px;accent-color:var(--ours)}
+.val{font:600 14px "Space Grotesk",sans-serif;color:var(--ink)}
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.plan{background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:12px 14px 10px}
+.plan h2{font-size:20px;margin:0;display:flex;gap:8px;align-items:center}
+.plan h2 i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 12px;margin:8px 0 4px}
+.stats div{font-size:13px;color:var(--ink2)}.stats b{display:block;font:700 22px "Space Grotesk",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.now{font-size:14px;color:var(--ink2);min-height:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now strong{color:var(--ink)}
+.fig{position:relative;height:clamp(300px,40vw,560px)}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.race{margin-top:16px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
+.race .fig{height:240px;background:var(--sheet);border:1px solid var(--line);border-radius:12px}
+.verdict{background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-height:240px}
+.verdict h2{font-size:18px;margin:0 0 6px}
+.big{font:700 clamp(30px,3.4vw,44px)/1.05 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink2);margin-top:10px}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:22px;height:0;border-top:5px solid var(--rock);border-radius:3px}
+.model{columns:2 320px;column-gap:32px;color:var(--ink2);font-size:15px}
+.model p{margin:0 0 10px;break-inside:avoid}.model b{color:var(--ink)}
+.small{font-size:13px;color:var(--ink2)}
+@media(max-width:760px){.plans,.race{grid-template-columns:minmax(0,1fr)}.stats b{font-size:19px}}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+ <h1>Same mine, same sensor noise: closing loops on purpose keeps the map straight</h1>
+ <p>Two robots explore an identical tunnel network with identical odometry noise. Gray is where the tunnels really are; the dark lines are where each robot <em>thinks</em> they are. Watch the right-hand map snap back into shape each time a loop closes.</p>
+ <div class="ctl" role="group" aria-label="Simulation controls">
+  <label>Network<span class="seg" id="net"></span></label>
+  <label>Map<span style="display:flex;gap:6px;align-items:center"><button class="btn" id="prev" aria-label="Previous map">‹</button><span class="val" id="mapno">1 / 8</span><button class="btn" id="next" aria-label="Next map">›</button></span></label>
+  <label>Drift q (m²/m) <span class="val" id="qv"></span><input type="range" id="q" min="0" max="4" step="1"></label>
+  <label>Loop weight γ <span class="val" id="gv"></span><input type="range" id="g" min="0" max="7" step="1"></label>
+  <label>Left robot<select id="base"><option value="nearest">Nearest frontier</option><option value="threshold">Threshold closure</option></select></label>
+  <label>Speed <span class="val" id="sv"></span><input type="range" id="spd" min="0" max="4" step="1"></label>
+  <span style="display:flex;gap:6px"><button class="btn go" id="play">Pause</button><button class="btn" id="step" aria-label="Step one tunnel">Step</button><button class="btn" id="restart">Restart</button><button class="btn" id="fs">Full screen</button></span>
+ </div>
+</header>
+
+<main class="band" style="padding-top:0">
+ <section class="plans">
+  <article class="plan" id="pA"><h2><i style="background:var(--base)"></i><span id="nameA">Nearest frontier</span></h2>
+   <div class="stats"><div>map error<b id="eA">0.00 m</b></div><div>driven<b id="dA">0 m</b></div><div>loops closed<b id="cA">0</b></div><div>mapped<b id="mA">1%</b></div></div>
+   <div class="now" id="nA"></div><div class="fig"><canvas id="cvA"></canvas></div></article>
+  <article class="plan" id="pB"><h2><i style="background:var(--ours)"></i>Uncertainty-aware (ours)</h2>
+   <div class="stats"><div>map error<b id="eB">0.00 m</b></div><div>driven<b id="dB">0 m</b></div><div>loops closed<b id="cB">0</b></div><div>mapped<b id="mB">1%</b></div></div>
+   <div class="now" id="nB"></div><div class="fig"><canvas id="cvB"></canvas></div></article>
+ </section>
+ <div class="key">
+  <span><i class="sw"></i>true tunnel</span>
+  <span><i class="sw" style="border-top:2px solid var(--ink)"></i>robot's map</span>
+  <span><i class="sw" style="border-top:3px solid var(--ours)"></i>loop closed</span>
+  <span><i class="sw" style="border-top:1px solid var(--bad)"></i>junction error (truth → map)</span>
+  <span><i style="width:12px;height:12px;border-radius:50%;border:2px solid var(--ink2);display:inline-block"></i>robot uncertainty, 2σ</span>
+  <span><b style="color:var(--bad)">✕</b>&nbsp;closure rejected: too lost to recognize the junction</span>
+ </div>
+
+ <section class="race">
+  <div><h2 style="font-size:18px;margin:0 0 6px">Map error as each robot drives</h2><div class="fig"><canvas id="cvR"></canvas></div></div>
+  <div class="verdict" aria-live="polite"><h2 id="vt">Running…</h2><div class="big" id="vbig">–</div><p id="vtxt" class="small" style="margin:6px 0 0"></p></div>
+ </section>
+</main>
+
+<section class="band">
+ <h2 style="font-size:22px;margin:0 0 10px">What the simulation is doing</h2>
+ <div class="model">
+  <p><b>Mine.</b> 100 junctions on a 10 m grid. A depth-first maze gives long corridors; a fraction of the missing tunnels are put back as loops.</p>
+  <p><b>Drift.</b> Driving a new tunnel of length L gives an odometry measurement with variance q·L per axis. Both robots get the same noise draw for every tunnel.</p>
+  <p><b>Map.</b> A pose graph solved by the weighted graph Laplacian. A junction's variance is the effective resistance back to the entrance, so a loop acts like a parallel resistor and a dead end can never be corrected.</p>
+  <p><b>Loop closure.</b> Driving an unmeasured tunnel between two mapped junctions. It is accepted only if the robot is still sure enough to recognize the junction: relative σ ≤ 3 m. Otherwise it is rejected (red ✕).</p>
+  <p><b>Our policy.</b> At every junction it scores the nearest frontier as 1 − λ·travel and each acceptable loop as γ·(exact drop in total map variance) − λ·travel, computed with a Sherman–Morrison update, routes via Dijkstra, and takes the best. γ = 0 is nearest frontier.</p>
+  <p><b>Same code as the report.</b> This page runs a line-by-line port of <code>sim.py</code>. On all 48 preset maps, at two drift rates and with all three policies, it gives results identical to the Python (288 of 288 runs).</p>
+ </div>
+</section>
+
+<script src="core.js"></script>
+<script>
+{
+const QS=[0.01,0.02,0.05,0.1,0.2], GS=[0,0.01,0.02,0.05,0.1,0.2,0.5,1], SPEEDS=[30,60,120,240,480];
+const $=id=>document.getElementById(id);
+const st={data:null,set:"some",mi:0,qi:2,gi:4,si:2,base:"nearest",playing:true,A:null,B:null,last:0,fx:[]};
+// canvas can't parse light-dark(); resolve each theme colour through a probe element
+const probe=document.createElement("i");probe.style.display="none";document.body.appendChild(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
+
+function agent(map,pol,params,cv){
+  return {sim:new TunnelSim.Sim(map,{q:QS[st.qi]}),pol,params,cv,prog:0,cur:null,disp:new Map(),closedAt:new Map(),rejects:[],flash:0};
+}
+function params(){return {base:st.base==="threshold"?{varTrigger:2.0}:{},ours:{gamma:GS[st.gi],lam:0.02}}}
+function oursPol(){return GS[st.gi]===0?"nearest":"ours"}
+function restart(){
+  const set=st.data.sets.find(s=>s.key===st.set), map=set.maps[st.mi];
+  const p=params();
+  st.A=agent(map,st.base,p.base,$("cvA")); st.B=agent(map,oursPol(),p.ours,$("cvB"));
+  for(const a of [st.A,st.B]){const e=a.sim.estimate();for(const [k,v] of e)a.disp.set(k,v.slice())}
+  $("nameA").textContent=st.base==="threshold"?"Threshold closure":"Nearest frontier";
+  $("mapno").textContent=`${st.mi+1} / ${set.maps.length}`;
+  st.vmax=6*Math.sqrt(QS[st.qi]/0.05);
+  ui();
+}
+function plan(a){ // make sure a route exists; return next node
+  const s=a.sim;
+  if(s.path.length<2){s.decision=TunnelSim.POLICIES[a.pol](s,a.params);s.path=s.decision.path.slice()}
+  return s.path[1];
+}
+function advance(a,meters){
+  const s=a.sim; let left=meters;
+  while(left>0&&!s.done()){
+    if(a.cur===null){a.cur=plan(a);a.prog=0}
+    const L=s.len(s.robot,a.cur), need=L-a.prog;
+    if(left<need){a.prog+=left;left=0}
+    else{left-=need;const u=s.robot,ev=s.step(a.pol,a.params);a.cur=null;a.prog=0;
+      if(ev.type==="close")a.closedAt.set(TunnelSim.key(ev.u,ev.v),performance.now());
+      if(ev.type==="reject")a.rejects.push({u:ev.u,v:ev.v,t:performance.now()});}
+  }
+}
+// ---------- drawing ----------
+function setup(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;
+  if(cv.width!==Math.round(r.width*d)||cv.height!==Math.round(r.height*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
+  const c=cv.getContext("2d");c.setTransform(d,0,0,d,0,0);return [c,r.width,r.height]}
+function errColor(e){const t=Math.min(1,e/st.vmax);
+  const a=[253,238,222],b=[235,104,52],c=[127,39,4];
+  const m=t<0.6?a.map((x,i)=>x+(b[i]-x)*t/0.6):b.map((x,i)=>x+(c[i]-x)*(t-0.6)/0.4);
+  return `rgb(${m.map(Math.round).join(",")})`}
+function drawPlan(a,now){
+  const [c,W,H]=setup(a.cv), s=a.sim, m=s.map, P=s.pos;
+  c.clearRect(0,0,W,H);
+  // frame the true mine plus wherever the robot's drifting map has wandered; ease so it never jumps
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const grow=p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])};
+  for(const p of P)grow(p);for(const d of a.disp.values())grow(d);
+  const tgt=[x0,x1,y0,y1];a.box=a.box?a.box.map((v,i)=>v+(tgt[i]-v)*0.08):tgt;[x0,x1,y0,y1]=a.box;
+  const pad=14, k=Math.min((W-2*pad)/(x1-x0+16),(H-2*pad)/(y1-y0+16));
+  const ox=(W-(x1-x0)*k)/2-x0*k, oy=(H+(y1-y0)*k)/2+y0*k;
+  const X=p=>[ox+p[0]*k,oy-p[1]*k];
+  const est=s.estimate();
+  for(const [n,e] of est){const d=a.disp.get(n)||e.slice();d[0]+=(e[0]-d[0])*0.12;d[1]+=(e[1]-d[1])*0.12;a.disp.set(n,d)}
+  const D=n=>X(a.disp.get(n));
+  const rock=css("--rock"),rockdim=css("--rockdim"),ink=css("--ink"),ink2=css("--ink2"),ours=css("--ours"),bad=css("--bad");
+  c.lineCap="round";
+  // true tunnels
+  for(const [u,v] of m.edges){const seen=s.visited.has(u)&&s.visited.has(v);c.strokeStyle=seen?rock:rockdim;c.lineWidth=Math.max(4,k*1.4);
+    c.beginPath();c.moveTo(...X(P[u]));c.lineTo(...X(P[v]));c.stroke()}
+  // error whiskers
+  c.strokeStyle=bad;c.lineWidth=1;c.globalAlpha=0.55;
+  for(const n of s.visited){c.beginPath();c.moveTo(...X(P[n]));c.lineTo(...D(n));c.stroke()}
+  c.globalAlpha=1;
+  // robot's map
+  c.strokeStyle=ink;c.lineWidth=1.6;
+  for(const [u,v] of s.measuredList){c.beginPath();c.moveTo(...D(u));c.lineTo(...D(v));c.stroke()}
+  for(const [u,v] of s.closureEdges){const t=(now-(a.closedAt.get(TunnelSim.key(u,v))||0))/900;
+    c.strokeStyle=ours;c.lineWidth=3+(t<1?6*(1-t):0);c.beginPath();c.moveTo(...D(u));c.lineTo(...D(v));c.stroke();
+    if(t<1){const mid=[(D(u)[0]+D(v)[0])/2,(D(u)[1]+D(v)[1])/2];c.globalAlpha=1-t;c.lineWidth=2;c.beginPath();c.arc(mid[0],mid[1],8+40*t,0,7);c.stroke();c.globalAlpha=1}}
+  // planned route
+  if(s.decision&&!s.done()){const pth=[s.robot,...s.path.slice(1)];c.setLineDash([5,5]);c.lineWidth=1.6;
+    c.strokeStyle=s.decision.kind==="closure"?ours:ink2;c.beginPath();
+    pth.forEach((n,i)=>{const p=s.visited.has(n)?D(n):X(P[n]);i?c.lineTo(...p):c.moveTo(...p)});c.stroke();c.setLineDash([]);
+    const t=pth[pth.length-1],tp=s.visited.has(t)?D(t):X(P[t]);c.lineWidth=2;c.beginPath();c.arc(tp[0],tp[1],9,0,7);c.stroke()}
+  // junctions
+  for(const n of s.visited){const e=est.get(n),p=P[n],err=Math.hypot(e[0]-p[0],e[1]-p[1]);const q=D(n);
+    c.fillStyle=errColor(err);c.strokeStyle=css("--sheet");c.lineWidth=1.5;c.beginPath();c.arc(q[0],q[1],Math.max(3.5,k*0.75),0,7);c.fill();c.stroke()}
+  // entrance
+  const r0=X(P[s.root]);c.fillStyle=ink;c.fillRect(r0[0]-6,r0[1]-6,12,12);
+  // rejections
+  a.rejects=a.rejects.filter(r=>now-r.t<2200);
+  for(const r of a.rejects){const t=(now-r.t)/2200,p=[(D(r.u)[0]+X(P[r.v])[0])/2,(D(r.u)[1]+X(P[r.v])[1])/2];
+    c.globalAlpha=1-t*t;c.strokeStyle=bad;c.lineWidth=3;const z=9;
+    c.beginPath();c.moveTo(p[0]-z,p[1]-z);c.lineTo(p[0]+z,p[1]+z);c.moveTo(p[0]+z,p[1]-z);c.lineTo(p[0]-z,p[1]+z);c.stroke();
+    c.fillStyle=bad;c.font="600 12px Inter,sans-serif";c.fillText("rejected",p[0]+12,p[1]-8);c.globalAlpha=1}
+  // robot: believed position on its map, plus 2-sigma uncertainty
+  if(!s.done()||a.cur!==null){
+    const u=s.robot,v=a.cur,f=v===null?0:a.prog/s.len(u,v);
+    const pu=D(u),pv=v===null?pu:(s.visited.has(v)?D(v):(()=>{const e=a.disp.get(u),dp=[P[v][0]-P[u][0],P[v][1]-P[u][1]];return X([e[0]+dp[0],e[1]+dp[1]])})());
+    const rp=[pu[0]+(pv[0]-pu[0])*f,pu[1]+(pv[1]-pu[1])*f];
+    const fresh=v!==null&&!s.measured.has(TunnelSim.key(u,v));
+    const sig=Math.sqrt(s.varOf(u)+(fresh?s.q*a.prog:0));
+    const col=a===st.A?css("--base"):ours;
+    c.fillStyle=col;c.globalAlpha=0.12;c.beginPath();c.arc(rp[0],rp[1],Math.max(6,2*sig*k),0,7);c.fill();
+    c.globalAlpha=0.9;c.strokeStyle=col;c.lineWidth=1.5;c.stroke();c.globalAlpha=1;
+    c.fillStyle=col;c.strokeStyle=css("--sheet");c.lineWidth=2;c.beginPath();c.arc(rp[0],rp[1],7,0,7);c.fill();c.stroke()}
+}
+function drawRace(){
+  const [c,W,H]=setup($("cvR")),ink2=css("--ink2"),line=css("--line");c.clearRect(0,0,W,H);
+  const L=48,R=14,T=12,B=34,logs=[st.A.sim.log,st.B.sim.log];
+  const xm=Math.max(400,...logs.map(l=>l[l.length-1].dist))*1.08, ym=Math.max(1,...logs.flat().map(p=>p.rms))*1.1;
+  const sx=x=>L+(W-L-R)*x/xm, sy=y=>H-B-(H-T-B)*y/ym;
+  c.font="12px Inter,sans-serif";c.fillStyle=ink2;c.strokeStyle=line;c.lineWidth=1;
+  const step=ym>8?2:ym>4?1:0.5;
+  for(let y=0;y<=ym;y+=step){c.beginPath();c.moveTo(L,sy(y));c.lineTo(W-R,sy(y));c.stroke();c.fillText(y+" m",6,sy(y)+4)}
+  const xs=xm>2400?1000:500;for(let x=0;x<=xm;x+=xs){c.fillText(x+" m",sx(x)-12,H-B+18)}
+  c.fillText("distance driven",W-R-100,H-4);
+  [[logs[0],css("--base")],[logs[1],css("--ours")]].forEach(([lg,col])=>{c.strokeStyle=col;c.lineWidth=2.6;c.beginPath();
+    lg.forEach((p,i)=>i?c.lineTo(sx(p.dist),sy(p.rms)):c.moveTo(sx(p.dist),sy(p.rms)));c.stroke();
+    const p=lg[lg.length-1];c.fillStyle=col;c.beginPath();c.arc(sx(p.dist),sy(p.rms),4,0,7);c.fill()});
+}
+function nowText(a){const s=a.sim,d=s.decision;
+  if(s.done())return "<strong>Done.</strong> Every junction mapped.";
+  if(!d)return "Starting at the entrance…";
+  if(d.kind==="closure")return `<strong>Closing a loop</strong> · ${d.travel.toFixed(0)} m away${d.gain?` · removes ${d.gain.toFixed(1)} m² of map variance`:""}`;
+  return `<strong>Exploring</strong> the nearest new tunnel · ${d.travel.toFixed(0)} m away${d.options?` · ${d.options} loop${d.options>1?"s":""} available, not worth it yet`:""}`}
+function ui(){
+  for(const [a,t] of [[st.A,"A"],[st.B,"B"]]){const s=a.sim;
+    $("e"+t).textContent=s.mapError().toFixed(2)+" m";$("d"+t).textContent=Math.round(s.dist).toLocaleString()+" m";
+    $("c"+t).textContent=s.closuresOk+(s.closuresRejected?` (+${s.closuresRejected} ✕)`:"");
+    $("m"+t).textContent=Math.round(100*s.visited.size/s.N)+"%";$("n"+t).innerHTML=nowText(a)}
+  const A=st.A.sim,B=st.B.sim;
+  if(A.done()&&B.done()){const de=100*(B.mapError()/A.mapError()-1),dd=100*(B.dist/A.dist-1);
+    $("vt").textContent="Finished: ours vs. "+$("nameA").textContent.toLowerCase();
+    $("vbig").textContent=`${de>0?"+":""}${de.toFixed(0)}% error`;
+    $("vtxt").textContent=`${A.mapError().toFixed(2)} m → ${B.mapError().toFixed(2)} m RMS map error, for ${dd>=0?"+":""}${dd.toFixed(0)}% distance (${Math.round(A.dist).toLocaleString()} m → ${Math.round(B.dist).toLocaleString()} m). Loops closed: ${A.closuresOk} vs. ${B.closuresOk}.`}
+  else{$("vt").textContent="Running…";$("vbig").textContent=`${A.mapError().toFixed(2)} vs ${B.mapError().toFixed(2)} m`;
+    $("vtxt").textContent="Current RMS error of each robot's map. Both drive at the same speed, so the robot that detours finishes later."}
+}
+function frame(t){
+  const dt=Math.min(0.1,(t-(st.last||t))/1000);st.last=t;
+  if(st.playing){const m=SPEEDS[st.si]*dt;advance(st.A,m);advance(st.B,m);if(st.A.sim.done()&&st.B.sim.done()&&st.A.cur===null&&st.B.cur===null)setPlay(false)}
+  drawPlan(st.A,t);drawPlan(st.B,t);drawRace();ui();requestAnimationFrame(frame)}
+function setPlay(p){st.playing=p;$("play").textContent=p?"Pause":"Play"}
+// ---------- controls ----------
+function labels(){$("qv").textContent=QS[st.qi];$("gv").textContent=GS[st.gi]===0?"0 (= nearest frontier)":GS[st.gi];$("sv").textContent=SPEEDS[st.si]+" m/s"}
+function build(){
+  $("net").innerHTML=st.data.sets.map(s=>`<button data-k="${s.key}" aria-pressed="${s.key===st.set}">${s.label}</button>`).join("");
+  $("net").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.set=b.dataset.k;st.mi=0;
+    for(const x of $("net").children)x.setAttribute("aria-pressed",x===b);restart();setPlay(true)};
+  const n=()=>st.data.sets.find(s=>s.key===st.set).maps.length;
+  $("prev").onclick=()=>{st.mi=(st.mi+n()-1)%n();restart();setPlay(true)};
+  $("next").onclick=()=>{st.mi=(st.mi+1)%n();restart();setPlay(true)};
+  $("q").value=st.qi;$("g").value=st.gi;$("spd").value=st.si;labels();
+  $("q").oninput=e=>{st.qi=+e.target.value;labels();restart();setPlay(true)};
+  $("g").oninput=e=>{st.gi=+e.target.value;labels();restart();setPlay(true)};
+  $("spd").oninput=e=>{st.si=+e.target.value;labels()};
+  $("base").onchange=e=>{st.base=e.target.value;restart();setPlay(true)};
+  $("play").onclick=()=>setPlay(!st.playing);
+  $("restart").onclick=()=>{restart();setPlay(true)};
+  $("step").onclick=()=>{setPlay(false);for(const a of [st.A,st.B]){if(a.sim.done())continue;const s=a.sim,v=a.cur===null?plan(a):a.cur;advance(a,s.len(s.robot,v)-a.prog)}};
+  $("fs").onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
+  addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;
+    if(e.code==="Space"){e.preventDefault();setPlay(!st.playing)}else if(e.key==="ArrowRight")$("step").click()});
+}
+fetch("maps.json").then(r=>r.json()).then(d=>{st.data=d;build();restart();requestAnimationFrame(frame)})
+ .catch(e=>{$("vt").textContent="Could not load the maps";$("vtxt").textContent=String(e)});
+}
+</script>
+</body>
+</html>
